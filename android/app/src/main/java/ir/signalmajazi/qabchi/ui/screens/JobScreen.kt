@@ -423,8 +423,9 @@ fun JobScreen(jobId: Int, onBack: () -> Unit) {
                         }
                     }
 
-                    if (!notice.isNullOrBlank()) {
-                        NoteBox(notice)
+                    val noticeText = notice
+                    if (!noticeText.isNullOrBlank()) {
+                        NoteBox(noticeText)
                         Spacer(Modifier.height(10.dp))
                     }
 

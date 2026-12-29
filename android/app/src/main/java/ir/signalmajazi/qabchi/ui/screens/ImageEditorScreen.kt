@@ -71,7 +71,6 @@ import ir.signalmajazi.qabchi.ui.shareFile
 import ir.signalmajazi.qabchi.ui.sizeText
 import ir.signalmajazi.qabchi.ui.toolIcon
 import ir.signalmajazi.qabchi.ui.toolTint
-import ir.signalmajazi.qabchi.ui.toolKindOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
