@@ -167,7 +167,7 @@
 - **محدودیت محیط:** بیلد Gradle سنگین داخل کانتینر ممنوع؛ بیلد فقط در GitHub Actions یا روی سرور SSH.
 - **ورک‌فلو:** `.github/workflows/android.yml` — روی push به `main` (وقتی `android/**` عوض شود) یا دستی: JDK 17، Gradle 8.9 با `gradle/actions/setup-gradle@v4`، `gradle assembleRelease` (امضاشده با کلید ثابت، غیر دیباگ)، بررسی امضا با `apksigner verify --print-certs`، آپلود آرتیفکت `Qabchi-release-apk` و انتشار GitHub Release با تگ `build-<run>` و فایل `qabchi-release.apk` (لینک در Step Summary).
 - **گرفتن APK:** لینک مستقیم همیشگی: `https://github.com/signalmajazi/Qabchi/releases/latest/download/qabchi-release.apk` (یا صفحهٔ Releases ریپو / آرتیفکت `Qabchi-release-apk`).
-- **آخرین وضعیت بیلد:** بیلد ریلیز امضاشده با پکیج `ir.qabchi.editor` و ورک‌فلو جدید (release + GitHub Release + لینک دانلود).
+- **آخرین وضعیت بیلد:** ✅ اجرای شمارهٔ ۷ روی کامیت `42e3210` — بیلد ریلیز امضاشده با پکیج `ir.qabchi.editor` (غیر دیباگ، versionCode 7)، Release با تگ `build-7` و فایل `qabchi-release.apk` (~۱۴٫۴ مگابایت). لینک دانلود همیشگی: `https://github.com/signalmajazi/Qabchi/releases/latest/download/qabchi-release.apk`.
 - **بروزرسانی درون‌برنامه‌ای:** `data/Update.kt` (دانلود APK و نصب با FileProvider) + `ui/UpdateUi.kt` (`UpdateDialog` در `AppRoot`)؛ وقتی `latest_version` سرور (تنظیم `app_latest_version` در پنل) از `versionCode` نصب‌شده بیشتر باشد و `app_download_url` پر باشد، دیالوگ بروزرسانی نشان داده می‌شود. چون پکیج و کلید امضا ثابت است، نسخهٔ جدید روی نسخهٔ قبلی نصب می‌شود.
 - **پوش به گیت‌هاب:** `git push github HEAD:main` (تغییرات فقط `android/**` یا ورک‌فلو بیلد را خودکار راه می‌اندازد؛ تغییر MAP.md بیلدی راه نمی‌اندازد).
 
@@ -181,7 +181,7 @@
 | ورود کلید AI و مدل‌ها در `/admin/?r=settings` | کاربر | ⏳ |
 | ورود اطلاعات آی‌پی‌پنل (`sms_api_key`, `sms_sender`, `sms_pattern_code`) | کاربر | ⏳ |
 | ساخت ادمین اول در `/admin/?r=setup` | کاربر | ⏳ |
-| اجرای Actions و بررسی بیلد ریلیز | خودکار | ⏳ در انتظار push |
+| اجرای Actions و بررسی بیلد ریلیز | خودکار | ✅ اجرای ۷ موفق — Release `build-7` |
 | دریافت لینک دانلود نسخهٔ ریلیز | کاربر | ✅ لینک همیشگی Releases/latest |
 | فعال‌کردن فلگ‌ها/`ai_enabled` هنگام انتشار | کاربر | ⏳ |
 
