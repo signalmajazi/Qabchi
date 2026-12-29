@@ -29,7 +29,36 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+
+      - name: Report build errors as annotations
+        if: failure()
+        working-directory: .
+        run: |
+          python3 - <<'EOF'
+          import re
+          lines = open('/tmp/build.log', errors='replace').read().splitlines()
+          picked = []
+          for ln in lines:
+              if re.match(r'^e: ', ln) or 'What went wrong' in ln or re.match(r'^> ', ln) or 'FAILURE' in ln or 'error:' in ln.lower() or 'requires' in ln.lower() or 'Could not' in ln:
+                  picked.append(ln)
+          seen = set()
+          out = []
+          for ln in picked:
+              if ln in seen: continue
+              seen.add(ln)
+              out.append(ln)
+          print(f"::warning::build log lines matched: {len(lines)} total, {len(out)} picked")
+          for ln in out[:25]:
+              safe = ln.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+              print(f"::error::{safe[:900]}")
+          if not out:
+              for ln in lines[-30:]:
+                  safe = ln.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+                  print(f"::error::{safe[:900]}")
+          EOF
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
