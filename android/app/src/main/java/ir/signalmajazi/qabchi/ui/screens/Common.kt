@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * انتخاب فایل از حافظهٔ گوشی و کپی آن در کش اپ.
- * خروجی: تابعی که با mime (مثل "image/*") فراخوانی می‌شود و فایل انتخاب‌شده را برمی‌گرداند.
+ * خروجی: تابعی که با mime (مثل image/star) فراخوانی می‌شود و فایل انتخاب‌شده را برمی‌گرداند.
  */
 @Composable
 fun rememberFilePicker(prefix: String, onPicked: (File?) -> Unit): (String) -> Unit {
