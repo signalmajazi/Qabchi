@@ -3,7 +3,7 @@
 > این فایل «نقشهٔ اصلی پروژه» است. برای پیدا کردن هر چیزی اول همین‌جا را ببین؛ لازم نیست کل کد را بگردی.
 > **قانون:** بعد از هر بیلد/تغییر بزرگ، بخش مربوطه در همین فایل به‌روز شود (چک‌لیست انتهای فایل).
 
-آخرین به‌روزرسانی نقشه: ۱۴۰۵/۱۰/۰۸ (۲۰۲۶-۱۲-۲۹) — بیلد ۲ (v1.0.0) — کامپایل موفق و APK دیباگ ساخته شد
+آخرین به‌روزرسانی نقشه: ۱۴۰۵/۱۰/۰۸ (۲۰۲۶-۱۲-۲۹) — بیلد ریلیز امضاشده با پکیج `ir.qabchi.editor` + بروزرسانی درون‌برنامه‌ای
 
 ---
 
@@ -16,7 +16,9 @@
 | بیلد خودکار APK | `.github/workflows/android.yml` | YAML | اضافه شد |
 | مستندات اولیه | `README.md` | Markdown | نام، قیمت‌گذاری، اصول کم‌کش |
 
-- نام اپ: **قابچی** / Qabchi — پکیج: `ir.signalmajazi.qabchi`
+- نام اپ: **قابچی** / Qabchi — پکیج: `ir.qabchi.editor`
+- امضا: کلید ثابت ریلیز `android/keystore/qabchi-release.p12` (alias `qabchi`، PKCS12) — همهٔ بیلدها با همین کلید امضا می‌شوند تا روی نسخهٔ قبلی نصب شوند
+- لینک دانلود همیشگی (آخرین بیلد): `https://github.com/signalmajazi/Qabchi/releases/latest/download/qabchi-release.apk`
 - دامنهٔ سرور: **qabchi.signalmajazi.ir** → IP `87.248.156.41`
 - مخزن گیت‌هاب: `signalmajazi/Qabchi` (ریموت `github`، برنچ `main`)
 - آدرس پایهٔ API در اپ: `https://qabchi.signalmajazi.ir/api/v1` (در `android/.../data/Api.kt` خط ۳۴)
@@ -31,13 +33,14 @@
 | `android/settings.gradle.kts` | نام پروژه `Qabchi`، ماژول `:app`، مخازن google/mavenCentral |
 | `android/build.gradle.kts` | پلاگین‌ها: AGP 8.7.3، Kotlin 2.0.21، Compose plugin 2.0.21 |
 | `android/gradle.properties` | `-Xmx2048m`، UTF-8 |
-| `android/app/build.gradle.kts` | `applicationId ir.signalmajazi.qabchi`، compileSdk/targetSdk 35، minSdk 24، JVM 17، Compose BOM 2024.10.01، material-icons-extended، navigation-compose 2.8.3، OkHttp 4.12.0، Coil 2.7.0، media3 1.4.1 |
-| `android/app/src/main/AndroidManifest.xml` | مجوزها: INTERNET، ACCESS_NETWORK_STATE، WRITE_EXTERNAL_STORAGE (تا SDK 28)؛ FileProvider (`${applicationId}.files`) |
+| `android/app/build.gradle.kts` | `applicationId ir.qabchi.editor`، `versionCode = GITHUB_RUN_NUMBER` و `versionName = 1.0.<run>`، امضای release با `keystore/qabchi-release.p12` (`isDebuggable=false`)، compileSdk/targetSdk 35، minSdk 24، JVM 17، Compose BOM 2024.10.01، material-icons-extended، navigation-compose 2.8.3، OkHttp 4.12.0، Coil 2.7.0، media3 1.4.1 |
+| `android/keystore/qabchi-release.p12` | کلید ثابت امضای ریلیز (PKCS12، RSA 2048، اعتبار ۳۰ سال) |
+| `android/app/src/main/AndroidManifest.xml` | مجوزها: INTERNET، REQUEST_INSTALL_PACKAGES (نصب بروزرسانی)، ACCESS_NETWORK_STATE، WRITE_EXTERNAL_STORAGE (تا SDK 28)؛ FileProvider (`${applicationId}.files`) |
 
 ### ۲-۲. منابع (`app/src/main/res/`)
 `values/{colors,strings,themes}.xml`، `xml/file_paths.xml` (مسیرهای اشتراک‌گذاری فایل)، آیکون لانچر در `mipmap/ic_launcher.xml`، `mipmap-anydpi-v26/ic_launcher.xml` و `drawable/ic_launcher_foreground.xml`.
 
-### ۲-۳. کد Kotlin — بستهٔ `ir.signalmajazi.qabchi`
+### ۲-۳. کد Kotlin — بستهٔ `ir.qabchi.editor`
 
 **ریشه**
 | فایل | نقش |
@@ -162,9 +165,10 @@
 
 ## ۴) بیلد و یکپارچه‌سازی
 - **محدودیت محیط:** بیلد Gradle سنگین داخل کانتینر ممنوع؛ بیلد فقط در GitHub Actions یا روی سرور SSH.
-- **ورک‌فلو:** `.github/workflows/android.yml` — روی push به `main` (وقتی `android/**` عوض شود) یا دستی: JDK 17، Gradle 8.9 با `gradle/actions/setup-gradle@v4`، `gradle assembleDebug`، آپلود آرتیفکت `Qabchi-debug-apk` (خروجی: `android/app/build/outputs/apk/debug/*.apk`).
-- **گرفتن APK:** GitHub → Actions → آخرین اجرای «Android APK» → Artifacts → `Qabchi-debug-apk` (داخلش `app-debug.apk`).
-- **آخرین وضعیت بیلد:** ✅ اجرای موفق روی کامیت `00703e6` (کامپایل Kotlin + ساخت APK دیباگ). سه خطای کامپایل قبلی (ایمپورت `width` در ProfileScreen، اسمارت‌کست `notice` در JobScreen، ایمپورت اشتباه `toolKindOf` در ImageEditorScreen) رفع شد.
+- **ورک‌فلو:** `.github/workflows/android.yml` — روی push به `main` (وقتی `android/**` عوض شود) یا دستی: JDK 17، Gradle 8.9 با `gradle/actions/setup-gradle@v4`، `gradle assembleRelease` (امضاشده با کلید ثابت، غیر دیباگ)، بررسی امضا با `apksigner verify --print-certs`، آپلود آرتیفکت `Qabchi-release-apk` و انتشار GitHub Release با تگ `build-<run>` و فایل `qabchi-release.apk` (لینک در Step Summary).
+- **گرفتن APK:** لینک مستقیم همیشگی: `https://github.com/signalmajazi/Qabchi/releases/latest/download/qabchi-release.apk` (یا صفحهٔ Releases ریپو / آرتیفکت `Qabchi-release-apk`).
+- **آخرین وضعیت بیلد:** بیلد ریلیز امضاشده با پکیج `ir.qabchi.editor` و ورک‌فلو جدید (release + GitHub Release + لینک دانلود).
+- **بروزرسانی درون‌برنامه‌ای:** `data/Update.kt` (دانلود APK و نصب با FileProvider) + `ui/UpdateUi.kt` (`UpdateDialog` در `AppRoot`)؛ وقتی `latest_version` سرور (تنظیم `app_latest_version` در پنل) از `versionCode` نصب‌شده بیشتر باشد و `app_download_url` پر باشد، دیالوگ بروزرسانی نشان داده می‌شود. چون پکیج و کلید امضا ثابت است، نسخهٔ جدید روی نسخهٔ قبلی نصب می‌شود.
 - **پوش به گیت‌هاب:** `git push github HEAD:main` (تغییرات فقط `android/**` یا ورک‌فلو بیلد را خودکار راه می‌اندازد؛ تغییر MAP.md بیلدی راه نمی‌اندازد).
 
 ---
@@ -177,8 +181,8 @@
 | ورود کلید AI و مدل‌ها در `/admin/?r=settings` | کاربر | ⏳ |
 | ورود اطلاعات آی‌پی‌پنل (`sms_api_key`, `sms_sender`, `sms_pattern_code`) | کاربر | ⏳ |
 | ساخت ادمین اول در `/admin/?r=setup` | کاربر | ⏳ |
-| اجرای Actions و بررسی خطاهای کامپایل | خودکار | ✅ موفق — APK دیباگ در Artifacts اجرای «Android APK» |
-| دانلود APK دیباگ (`Qabchi-debug-apk`) از تب Actions گیت‌هاب | کاربر | ⏳ آماده |
+| اجرای Actions و بررسی بیلد ریلیز | خودکار | ⏳ در انتظار push |
+| دریافت لینک دانلود نسخهٔ ریلیز | کاربر | ✅ لینک همیشگی Releases/latest |
 | فعال‌کردن فلگ‌ها/`ai_enabled` هنگام انتشار | کاربر | ⏳ |
 
 ---

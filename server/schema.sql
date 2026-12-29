@@ -206,6 +206,7 @@ INSERT IGNORE INTO ai_tools (slug, title_fa, description_fa, kind, enabled, cred
 INSERT IGNORE INTO settings (`key`, value, updated_at) VALUES
 ('app_name', 'قابچی', NOW()),
 ('app_min_version', '1', NOW()),
+('app_latest_version', '0', NOW()),
 ('maintenance', '0', NOW()),
 ('signup_enabled', '1', NOW()),
 ('ai_enabled', '0', NOW()),

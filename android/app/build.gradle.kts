@@ -4,22 +4,38 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// نسخه‌گذاری خودکار: هر بیلد روی گیت‌هاب، versionCode بالاتری می‌گیرد تا اپ روی نسخهٔ قبلی نصب شود
+val buildNumber: Int = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
-    namespace = "ir.signalmajazi.qabchi"
+    namespace = "ir.qabchi.editor"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ir.signalmajazi.qabchi"
+        applicationId = "ir.qabchi.editor"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        create("release") {
+            // کلید ثابت امضا: همهٔ بیلدها با همین کلید امضا می‌شوند تا نسخهٔ جدید روی نسخهٔ قبلی نصب شود
+            storeFile = rootProject.file("keystore/qabchi-release.p12")
+            storePassword = "qabchi2026release"
+            keyAlias = "qabchi"
+            keyPassword = "qabchi2026release"
+            storeType = "PKCS12"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

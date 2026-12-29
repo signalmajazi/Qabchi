@@ -674,6 +674,7 @@ function q_admin_settings(): void
     $html .= '<div class="card"><h2>عمومی</h2><div class="row">'
         . '<div><label>نام اپ</label><input name="s[app_name]" value="' . q_h($val('app_name', 'قابچی')) . '"></div>'
         . '<div><label>حداقل نسخه اپ</label><input type="number" name="s[app_min_version]" value="' . q_h($val('app_min_version', '1')) . '"></div>'
+        . '<div><label>آخرین نسخه اپ (versionCode)</label><input type="number" name="s[app_latest_version]" value="' . q_h($val('app_latest_version', '0')) . '"></div>'
         . '<div><label>لینک دانلود اپ</label><input dir="ltr" name="s[app_download_url]" value="' . q_h($val('app_download_url')) . '"></div>'
         . '<div><label>تلفن پشتیبانی</label><input dir="ltr" name="s[support_phone]" value="' . q_h($val('support_phone')) . '"></div>'
         . '</div><label><input type="checkbox" name="s[maintenance]" value="1" style="width:auto"' . $check('maintenance') . '> حالت تعمیر (همه APIها بسته می‌شود)</label>'
@@ -721,7 +722,7 @@ function q_admin_settings_post(): void
     $posted = is_array($_POST['s'] ?? null) ? $_POST['s'] : [];
     $boolKeys = ['maintenance', 'signup_enabled', 'credits_enabled', 'ai_enabled', 'otp_test_code_visible'];
     $allowed = [
-        'app_name', 'app_min_version', 'app_download_url', 'support_phone', 'maintenance', 'signup_enabled', 'credits_enabled',
+        'app_name', 'app_min_version', 'app_latest_version', 'app_download_url', 'support_phone', 'maintenance', 'signup_enabled', 'credits_enabled',
         'ai_enabled', 'ai_base_url', 'ai_chat_model', 'ai_translate_model', 'ai_stt_model', 'ai_image_model', 'ai_tts_model', 'ai_video_model',
         'ai_timeout', 'free_daily_ai_limit', 'pro_daily_ai_limit', 'max_upload_mb',
         'sms_mode', 'sms_base_url', 'sms_webservice_from', 'sms_sender', 'sms_auth_scheme', 'sms_pattern_enabled', 'sms_pattern_code',

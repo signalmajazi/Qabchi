@@ -8,6 +8,9 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,17 +31,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build signed release APK
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Report build errors as annotations
         if: failure()
         working-directory: .
         run: |
           python3 - <<'EOF'
-          import re
           lines = open('/tmp/build.log', errors='replace').read().splitlines()
           out = []
           for i, ln in enumerate(lines):
@@ -64,9 +66,40 @@ jobs:
                   print(f"::error::{safe[:900]}")
           EOF
 
-      - name: Upload APK
+      - name: Verify APK is release-signed
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          echo "APK=$APK"
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/$BT/aapt2" dump badging "$APK" | grep -E "^package:|debuggable" || true
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Qabchi-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: Qabchi-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release and download link
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -e
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" android/app/build/outputs/apk/release/qabchi-release.apk
+          APK=android/app/build/outputs/apk/release/qabchi-release.apk
+          TAG="build-${RUN_NUMBER}"
+          URL="https://github.com/${{ github.repository }}/releases/latest/download/qabchi-release.apk"
+          gh release create "$TAG" "$APK" \
+            --title "قابچی — بیلد ${RUN_NUMBER}" \
+            --notes "نسخهٔ ریلیز امضاشده (ir.qabchi.editor) — بیلد ${RUN_NUMBER}
+
+          لینک دانلود مستقیم: ${URL}" \
+            --latest
+          echo "### لینک دانلود اپ" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**${URL}**" >> "$GITHUB_STEP_SUMMARY"

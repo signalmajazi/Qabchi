@@ -66,6 +66,7 @@ function q_api_config(): array
     return [
         'app_name' => q_setting('app_name', 'قابچی'),
         'min_version' => (int)q_setting('app_min_version', '1'),
+        'latest_version' => (int)q_setting('app_latest_version', '0'),
         'maintenance' => q_setting('maintenance', '0') === '1',
         'signup_enabled' => q_setting('signup_enabled', '1') === '1',
         'ai_enabled' => $aiReady,
