@@ -88,93 +88,336 @@ function q_redirect(string $url): void
     exit;
 }
 
+function q_admin_fa_num($s): string
+{
+    return strtr((string)$s, [
+        '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
+        '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹',
+    ]);
+}
+
+function q_admin_ago(?string $utc): string
+{
+    if (!$utc) {
+        return '-';
+    }
+    $t = strtotime($utc . ' UTC');
+    if (!$t) {
+        return '-';
+    }
+    $d = time() - $t;
+    if ($d < 0) {
+        $d = 0;
+    }
+    if ($d < 60) {
+        return 'لحظه‌ای پیش';
+    }
+    if ($d < 3600) {
+        return q_admin_fa_num(intdiv($d, 60)) . ' دقیقه پیش';
+    }
+    if ($d < 86400) {
+        return q_admin_fa_num(intdiv($d, 3600)) . ' ساعت پیش';
+    }
+    if ($d < 30 * 86400) {
+        return q_admin_fa_num(intdiv($d, 86400)) . ' روز پیش';
+    }
+    return q_admin_fa_num(mb_substr((string)$utc, 0, 10));
+}
+
+function q_admin_jalali(int $gy, int $gm, int $gd): array
+{
+    $g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    $gy2 = ($gm > 2) ? ($gy + 1) : $gy;
+    $days = 355666 + (365 * $gy) + intdiv($gy2 + 3, 4) - intdiv($gy2 + 99, 100) + intdiv($gy2 + 399, 400) + $gd + $g_d_m[$gm - 1];
+    $jy = -1595 + (33 * intdiv($days, 12053));
+    $days %= 12053;
+    $jy += 4 * intdiv($days, 1461);
+    $days %= 1461;
+    if ($days > 365) {
+        $jy += intdiv($days - 1, 365);
+        $days = ($days - 1) % 365;
+    }
+    if ($days < 186) {
+        $jm = 1 + intdiv($days, 31);
+        $jd = 1 + ($days % 31);
+    } else {
+        $jm = 7 + intdiv($days - 186, 30);
+        $jd = 1 + (($days - 186) % 30);
+    }
+    return [$jy, $jm, $jd];
+}
+
+function q_admin_icon(string $name, int $size = 20): string
+{
+    static $paths = [
+        'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        'users' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'user' => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+        'sparkles' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+        'tools' => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-2.4 2.5-2.5z"/>',
+        'tag' => '<path d="M20.6 13.4L11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+        'megaphone' => '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 8a5 5 0 0 1 0 8"/><path d="M18 5a9 9 0 0 1 0 14"/>',
+        'sms' => '<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+        'flag' => '<path d="M4 21V4"/><path d="M4 4h12l-2 4 2 4H4"/>',
+        'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+        'shield' => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
+        'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+        'globe' => '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
+        'menu' => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'chart' => '<path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/>',
+        'check' => '<path d="M20 6L9 17l-5-5"/>',
+        'clock' => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        'eye' => '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/>',
+        'download' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',
+        'box' => '<path d="M21 16V8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 7L12 12l8.7-5"/><path d="M12 22V12"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'activity' => '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+        'layers' => '<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/>',
+        'alert' => '<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+        'key' => '<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3"/>',
+        'inbox' => '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
+    ];
+    $d = $paths[$name] ?? '';
+    return '<svg class="ic" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+}
+
 function q_admin_page(string $title, string $content, bool $nav = true): string
 {
     $admin = q_admin_current();
     $flash = q_flash_take();
     $flashHtml = '';
     foreach ($flash as $f) {
-        $flashHtml .= '<div class="flash ' . q_h($f['t']) . '">' . q_h($f['m']) . '</div>';
+        $flashHtml .= '<div class="flash ' . q_h($f['t']) . '">' . q_admin_icon($f['t'] === 'err' ? 'alert' : 'check', 18) . '<span>' . q_h($f['m']) . '</span></div>';
     }
-    $navHtml = '';
-    if ($nav && $admin) {
-        $r = (string)($_GET['r'] ?? 'dashboard');
-        $items = [
-            'dashboard' => 'داشبورد',
-            'users' => 'کاربران',
-            'jobs' => 'کارهای هوش مصنوعی',
-            'tools' => 'ابزارهای هوش مصنوعی',
-            'flags' => 'پرچم‌های قابلیت',
-            'settings' => 'تنظیمات',
-            'sms' => 'پیامک‌ها',
-            'plans' => 'پلن‌ها',
-            'announcements' => 'اعلان‌ها',
-            'account' => 'حساب مدیر',
-        ];
-        $cur = explode('.', $r)[0];
-        if ($cur === 'tool') {
-            $cur = 'tools';
-        }
-        if ($cur === 'job') {
-            $cur = 'jobs';
-        }
-        $navHtml .= '<nav class="nav">';
-        foreach ($items as $k => $label) {
-            $navHtml .= '<a class="' . ($cur === $k ? 'active' : '') . '" href="' . q_admin_url($k) . '">' . q_h($label) . '</a>';
-        }
-        $navHtml .= '<a class="logout" href="' . q_admin_url('logout') . '">خروج</a></nav>';
-    }
+    $site = q_h(q_setting('app_name', 'قابچی'));
+
     $css = <<<'CSS'
 *{box-sizing:border-box}
-body{margin:0;font-family:Tahoma,Vazirmatn,"Segoe UI",sans-serif;background:#0f1220;color:#e8eaf6;direction:rtl;font-size:14px}
-a{color:#7db4ff;text-decoration:none}
-.top{background:linear-gradient(135deg,#1b2340,#2a1b4a);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2b3357}
-.top h1{margin:0;font-size:18px;letter-spacing:.3px}
-.top .ver{color:#8f98c4;font-size:12px}
-.wrap{max-width:1180px;margin:0 auto;padding:18px}
-.nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;background:#161b33;border:1px solid #283056;border-radius:12px;padding:8px}
-.nav a{padding:8px 12px;border-radius:8px;color:#c8cff0;font-size:13px}
-.nav a.active{background:#3b4fd8;color:#fff}
-.nav a.logout{margin-inline-start:auto;color:#ff9ea8}
-.card{background:#161b33;border:1px solid #283056;border-radius:12px;padding:16px;margin-bottom:14px}
-.card h2{margin:0 0 12px;font-size:16px;color:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.stat{background:#1d2444;border:1px solid #2f3966;border-radius:12px;padding:14px}
-.stat .n{font-size:22px;font-weight:bold;color:#fff}
-.stat .l{color:#9aa5d6;font-size:12px;margin-top:4px}
-table{width:100%;border-collapse:collapse}
-th,td{padding:8px 6px;border-bottom:1px solid #283056;text-align:right;vertical-align:top}
-th{color:#9aa5d6;font-weight:normal;font-size:12px}
-input,select,textarea{background:#0f1429;border:1px solid #35406f;color:#e8eaf6;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;width:100%}
-textarea{min-height:70px}
-label{display:block;margin:10px 0 4px;color:#9aa5d6;font-size:12px}
-button,.btn{background:#3b4fd8;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-family:inherit;font-size:13px;display:inline-block}
-button.ghost,.btn.ghost{background:#2a3358;color:#c8cff0}
-button.danger,.btn.danger{background:#7a2740}
-button.small,.btn.small{padding:4px 9px;font-size:12px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-.row>div{flex:1;min-width:160px}
-.flash{padding:10px 14px;border-radius:10px;margin-bottom:12px}
-.flash.ok{background:#173c2a;border:1px solid #246a45}
-.flash.err{background:#431a26;border:1px solid #8a2d48}
-.err{color:#ff9ea8}
-.muted{color:#8f98c4;font-size:12px}
-.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#2a3358}
-.badge.on{background:#1e5b3a}
-.badge.off{background:#4a2333}
-.badge.warn{background:#5b4a1e}
-.mono{direction:ltr;text-align:left;font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word}
-.login{max-width:400px;margin:60px auto}
-.pager{display:flex;gap:8px;margin-top:12px;align-items:center}
-hr{border:0;border-top:1px solid #283056;margin:14px 0}
-details summary{cursor:pointer;color:#7db4ff}
-code{background:#0f1429;padding:1px 5px;border-radius:4px;direction:ltr;display:inline-block}
+:root{--bg:#f5f6fa;--card:#fff;--line:#eceff5;--text:#1f2637;--muted:#8a93a6;--blue:#3a6df0;--blue-soft:#eaf0ff;--green:#17a06a;--green-soft:#e6f7ef;--red:#d9534f;--red-soft:#fdecec;--amber:#c98a12;--amber-soft:#fff5df;--purple:#8b5cf6;--purple-soft:#f1ebff;--cyan:#0ea5b7;--cyan-soft:#e3f7fa;--orange:#ef7d2d;--orange-soft:#fff0e4}
+html,body{margin:0;padding:0}
+body{font-family:Vazirmatn,"IRANSans",Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);direction:rtl;font-size:14px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}
+a:hover{color:#2855d1}
+.ic{vertical-align:middle;flex:none}
+.navtoggle{display:none}
+.app{display:flex;min-height:100vh}
+/* ---------- سایدبار ---------- */
+.sidebar{width:248px;flex:none;background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;padding:18px 14px;z-index:40}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.brand .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#5b8cff,#3a6df0);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(58,109,240,.28)}
+.brand .t{font-weight:800;font-size:16px;line-height:1.3}
+.brand .s{font-size:11px;color:var(--muted)}
+.menu-g{font-size:11px;color:var(--muted);margin:14px 10px 6px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;color:#4a5468;font-size:13.5px;font-weight:500;margin-bottom:2px;transition:background .15s,color .15s}
+.nav-item:hover{background:#f3f5fa;color:var(--text)}
+.nav-item.active{background:var(--blue-soft);color:var(--blue);font-weight:700}
+.nav-item.active .ic{color:var(--blue)}
+.nav-item.logout{color:#c04545}
+.nav-item.logout:hover{background:var(--red-soft)}
+.side-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.overlay{display:none}
+.navtoggle:checked ~ .app .sidebar{display:none}
+/* ---------- بدنه ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 22px}
+.topbar .title{font-size:17px;font-weight:800;margin:0;flex:1}
+.topbar .menu-btn{display:flex;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;align-items:center;justify-content:center;cursor:pointer;color:#3b4459}
+.topbar .globe{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;color:#3b4459}
+.topbar .who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5a6478;background:#f5f7fb;border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+.content{width:100%;max-width:1120px;margin:0 auto;padding:20px 22px 40px}
+/* ---------- کارت‌ها ---------- */
+.card{--pad:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:var(--pad);margin-bottom:16px;box-shadow:0 4px 18px rgba(24,39,75,.04)}
+.card h2{margin:0 0 14px;font-size:15.5px;font-weight:800;display:flex;align-items:center;gap:8px}
+.card h2 .ic{color:var(--blue)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:calc(var(--pad) * -1) calc(var(--pad) * -1) 14px;padding:14px var(--pad);border-bottom:1px solid #f1f3f8}
+.card>h2{margin:calc(var(--pad) * -1) calc(var(--pad) * -1) 14px;padding:14px var(--pad);border-bottom:1px solid #f1f3f8}
+.card-head h2{margin:0}
+.card-head .ic{color:var(--blue)}
+.muted{color:var(--muted);font-size:12px}
+.pill-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:#4a5468;border-radius:12px;padding:7px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.pill-btn:hover{background:#f6f8fc;color:var(--text)}
+/* ---------- گرید و آمار ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;overflow:hidden;box-shadow:0 4px 18px rgba(24,39,75,.04)}
+.stat::before{content:"";position:absolute;inset-inline-start:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--ac,#3a6df0)}
+.stat .stat-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.stat .tile{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:var(--acs,#eaf0ff);color:var(--ac,#3a6df0);flex:none}
+.stat .l{color:#7b8499;font-size:12.5px;line-height:1.5}
+.status-pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 8px}
+.stat .n{font-size:30px;font-weight:800;line-height:1.3;letter-spacing:-.5px}
+.stat .sub{color:#98a1b3;font-size:11.5px;margin-top:2px}
+.stat.blue{--ac:#3a6df0;--acs:#eaf0ff}
+.stat.green{--ac:#17a06a;--acs:#e6f7ef}
+.stat.purple{--ac:#8b5cf6;--acs:#f1ebff}
+.stat.cyan{--ac:#0ea5b7;--acs:#e3f7fa}
+.stat.red{--ac:#d9534f;--acs:#fdecec}
+.stat.orange{--ac:#ef7d2d;--acs:#fff0e4}
+/* ---------- دکمه‌های دسترسی سریع ---------- */
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.quick a{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--text);font-weight:700;font-size:13.5px;box-shadow:0 4px 14px rgba(24,39,75,.04);transition:box-shadow .15s,transform .15s}
+.quick a:hover{box-shadow:0 8px 22px rgba(24,39,75,.08);transform:translateY(-1px);color:var(--text)}
+.quick a .ic{color:var(--blue)}
+.quick a span{flex:1}
+/* ---------- نمودار ---------- */
+.chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:190px;padding:6px 2px 0}
+.chart .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px;min-width:0}
+.chart .bar{width:62%;max-width:24px;border-radius:8px;background:linear-gradient(180deg,#7aa4ff,#3a6df0);min-height:4px;display:block}
+.chart .bar.zero{background:#3a6df0;min-height:4px;height:4px!important}
+.chart .lbl{font-size:9.5px;color:#9aa3b5;white-space:nowrap;padding-top:4px}
+.legend{display:flex;align-items:center;gap:6px;font-size:12px;color:#5a6478;margin-top:10px;justify-content:flex-start}
+.legend i{width:9px;height:9px;border-radius:3px;background:#3a6df0;display:inline-block}
+/* ---------- فهرست‌ها ---------- */
+.list-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid #f1f3f8}
+.list-row:last-child{border-bottom:0}
+.list-row .who{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-row .who small{display:block;color:var(--muted);font-size:11px}
+.list-row .meta{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.list-row .ip{direction:ltr;font-family:monospace;font-size:12px;color:#3c465b}
+.empty{padding:38px 10px;text-align:center;color:#9aa3b5;font-size:12.5px}
+/* ---------- جدول‌ها ---------- */
+.table-wrap{overflow-x:auto;margin:0 -4px}
+table{width:100%;border-collapse:collapse;font-size:12.8px}
+th,td{padding:10px 8px;border-bottom:1px solid #f1f3f8;text-align:right;vertical-align:middle}
+th{color:#8a93a6;font-weight:600;font-size:11.5px;white-space:nowrap}
+tbody tr:hover{background:#fafbfe}
+tr:last-child td{border-bottom:0}
+/* ---------- فرم‌ها ---------- */
+input,select,textarea{background:#fff;border:1px solid #dfe3ec;color:var(--text);border-radius:11px;padding:9px 11px;font-family:inherit;font-size:13px;width:100%;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:#9fb6f7;box-shadow:0 0 0 3px rgba(58,109,240,.12)}
+input[type=checkbox]{width:auto;accent-color:var(--blue);vertical-align:middle}
+textarea{min-height:80px}
+label{display:block;margin:12px 0 5px;color:#5a6478;font-size:12px;font-weight:600}
+label input[type=checkbox]{margin-inline-end:6px}
+button,.btn{background:var(--blue);color:#fff;border:0;border-radius:11px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;line-height:1.5}
+button:hover,.btn:hover{background:#2c5de0;color:#fff}
+button.ghost,.btn.ghost{background:#f2f4f9;color:#4a5468}
+button.ghost:hover,.btn.ghost:hover{background:#e8ecf4;color:var(--text)}
+button.danger,.btn.danger{background:var(--red-soft);color:#c04545}
+button.danger:hover,.btn.danger:hover{background:#f9dcdc;color:#a53333}
+button.small,.btn.small{padding:5px 10px;font-size:11.5px;border-radius:9px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.row>div{flex:1;min-width:170px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+details summary{cursor:pointer;color:var(--blue);font-size:13px}
+code{background:#f2f5fb;padding:1px 6px;border-radius:6px;direction:ltr;display:inline-block;font-size:12px}
+.mono{direction:ltr;text-align:left;font-family:monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;background:#f7f9fc;border-radius:10px;padding:10px}
+/* ---------- نشان‌ها و پیام‌ها ---------- */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:#f0f2f7;color:#5a6478;white-space:nowrap}
+.badge.on{background:var(--green-soft);color:var(--green)}
+.badge.off{background:var(--red-soft);color:#c04545}
+.badge.warn{background:var(--amber-soft);color:#a8740a}
+.flash{display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:13px;margin-bottom:14px;font-size:13px;font-weight:600}
+.flash.ok{background:var(--green-soft);color:#12805a;border:1px solid #c9eedb}
+.flash.err{background:var(--red-soft);color:#b53d3d;border:1px solid #f6cfcf}
+.err{color:#c04545}
+.pager{display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap;font-size:12.5px}
+.pager a,.pager b{padding:4px 10px;border-radius:9px}
+.pager b{background:var(--blue);color:#fff}
+.pager a{background:#f2f4f9}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filters a{padding:6px 12px;border-radius:999px;background:#f2f4f9;color:#5a6478;font-size:12px;font-weight:600}
+.filters a:hover{background:#e8ecf4;color:var(--text)}
+.plan-box{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px;background:#fcfdff}
+/* ---------- ورود ---------- */
+body.auth{background:linear-gradient(160deg,#eef3ff 0%,#f7f8fc 55%,#fff 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.auth-wrap{width:100%;max-width:420px}
+.auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:16px;font-weight:800;font-size:17px}
+.auth-brand .logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#5b8cff,#3a6df0);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(58,109,240,.28)}
+.login{margin:0}
+.login .card{padding:22px}
+.login h2{font-size:17px;margin-bottom:6px}
+.login button[type=submit]{width:100%;justify-content:center;margin-top:4px}
+/* ---------- موبایل ---------- */
+@media (max-width:960px){
+  .sidebar{position:fixed;top:0;right:0;bottom:0;transform:translateX(105%);transition:transform .22s ease;box-shadow:-8px 0 30px rgba(24,39,75,.12)}
+  .navtoggle:checked ~ .app .sidebar{display:flex;transform:none}
+  .navtoggle:checked ~ .app .overlay{display:block;position:fixed;inset:0;background:rgba(20,28,45,.35);z-index:35}
+  .content{padding:16px 14px 32px}
+  .topbar{padding:8px 14px}
+  .grid-2{grid-template-columns:1fr}
+  .grid-3{grid-template-columns:1fr}
+  .chip-hide{display:none}
+}
+@media (max-width:520px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stat{padding:12px 12px 10px;border-radius:16px}
+  .stat .n{font-size:24px}
+  .stat .tile{width:36px;height:36px;border-radius:11px;margin-bottom:8px}
+  .quick{gap:10px}
+  .quick a{padding:12px;font-size:12.5px;border-radius:14px}
+  .chart .col:nth-child(even) .lbl{display:none}
+  .card{--pad:14px;padding:var(--pad);border-radius:16px}
+}
 CSS;
-    $site = q_h(q_setting('app_name', 'قابچی'));
+
+    if (!$nav) {
+        $html = '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>' . q_h($title) . ' — پنل ' . $site . '</title><style>' . $css . '</style></head><body class="auth">'
+            . '<div class="auth-wrap"><div class="auth-brand"><span class="logo">' . q_admin_icon('grid', 22) . '</span><span>' . $site . ' — پنل مدیریت</span></div>'
+            . $flashHtml . $content . '</div></body></html>';
+        return $html;
+    }
+
+    $r = (string)($_GET['r'] ?? 'dashboard');
+    $cur = explode('.', $r)[0];
+    if ($cur === 'tool') {
+        $cur = 'tools';
+    }
+    if ($cur === 'job') {
+        $cur = 'jobs';
+    }
+    if ($cur === 'user') {
+        $cur = 'users';
+    }
+    $groups = [
+        'عمومی' => [
+            'dashboard' => ['داشبورد', 'grid'],
+            'users' => ['کاربران', 'users'],
+            'jobs' => ['کارهای هوش مصنوعی', 'activity'],
+        ],
+        'محتوا و سرویس' => [
+            'tools' => ['ابزارهای هوش مصنوعی', 'sparkles'],
+            'plans' => ['پلن‌ها', 'tag'],
+            'announcements' => ['اعلان‌ها', 'megaphone'],
+            'sms' => ['پیامک‌ها', 'sms'],
+        ],
+        'سیستم' => [
+            'flags' => ['پرچم‌های قابلیت', 'flag'],
+            'settings' => ['تنظیمات', 'settings'],
+        ],
+    ];
+    $side = '';
+    foreach ($groups as $gLabel => $items) {
+        $side .= '<div class="menu-g">' . q_h($gLabel) . '</div>';
+        foreach ($items as $k => $it) {
+            $side .= '<a class="nav-item' . ($cur === $k ? ' active' : '') . '" href="' . q_admin_url($k) . '">' . q_admin_icon($it[1], 19) . '<span>' . q_h($it[0]) . '</span></a>';
+        }
+    }
+    $sideFoot = '<div class="side-foot">'
+        . '<a class="nav-item' . ($cur === 'account' ? ' active' : '') . '" href="' . q_admin_url('account') . '">' . q_admin_icon('shield', 19) . '<span>حساب مدیر</span></a>'
+        . '<a class="nav-item logout" href="' . q_admin_url('logout') . '">' . q_admin_icon('logout', 19) . '<span>خروج</span></a>'
+        . '</div>';
+
     return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<title>' . q_h($title) . ' — پنل ' . $site . '</title><style>' . $css . '</style></head><body>'
-        . '<div class="top"><h1>' . $site . ' — پنل مدیریت</h1><span class="ver">نسخه ' . q_h(QABCHI_VERSION) . ' · ' . q_h($admin['username'] ?? '') . '</span></div>'
-        . '<div class="wrap">' . $navHtml . $flashHtml . $content . '</div></body></html>';
+        . '<input type="checkbox" id="navtoggle" class="navtoggle">'
+        . '<div class="app">'
+        . '<label for="navtoggle" class="overlay" aria-label="بستن منو"></label>'
+        . '<aside class="sidebar">'
+        . '<div class="brand"><span class="logo">' . q_admin_icon('grid', 21) . '</span><div><div class="t">' . $site . '</div><div class="s">پنل مدیریت · نسخه ' . q_h(QABCHI_VERSION) . '</div></div></div>'
+        . $side . $sideFoot
+        . '</aside>'
+        . '<div class="main">'
+        . '<header class="topbar">'
+        . '<label for="navtoggle" class="menu-btn" aria-label="منو">' . q_admin_icon('menu', 20) . '</label>'
+        . '<h1 class="title">' . q_h($title) . '</h1>'
+        . '<span class="who chip-hide">' . q_admin_icon('user', 15) . q_h($admin['username'] ?? '') . '</span>'
+        . '<a class="globe" href="/" target="_blank" title="صفحهٔ اصلی">' . q_admin_icon('globe', 19) . '</a>'
+        . '</header>'
+        . '<main class="content">' . $flashHtml . $content . '</main>'
+        . '</div></div></body></html>';
 }
 
 function q_admin_dispatch(string $sub): void
@@ -280,7 +523,7 @@ function q_admin_setup(): void
         q_redirect(q_admin_url('dashboard'));
     }
     $csrf = q_admin_csrf();
-    $html = '<div class="login"><div class="card"><h2>ساخت حساب مدیر</h2>'
+    $html = '<div class="login"><div class="card"><h2>' . q_admin_icon('shield', 19) . ' ساخت حساب مدیر</h2>'
         . '<p class="muted">این صفحه فقط یک‌بار نمایش داده می‌شود. نام کاربری و رمز عبور ادمین را تعیین کنید.</p>'
         . '<form method="post" action="/admin/?r=setup">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="do_setup" value="1">'
@@ -318,7 +561,7 @@ function q_admin_login(): void
         q_redirect(q_admin_url('login'));
     }
     $csrf = q_admin_csrf();
-    $html = '<div class="login"><div class="card"><h2>ورود مدیر</h2>'
+    $html = '<div class="login"><div class="card"><h2>' . q_admin_icon('key', 19) . ' ورود مدیر</h2>'
         . '<form method="post" action="/admin/?r=login">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="do_login" value="1">'
         . '<label>نام کاربری</label><input name="username" autocomplete="username" required>'
@@ -339,34 +582,127 @@ function q_admin_dashboard(): void
     $queued = (int)$db->query("SELECT COUNT(*) c FROM ai_jobs WHERE status IN ('queued','processing')")->fetch()['c'];
     $failed = (int)$db->query("SELECT COUNT(*) c FROM ai_jobs WHERE status = 'failed'")->fetch()['c'];
     $smsToday = (int)$db->query("SELECT COUNT(*) c FROM sms_log WHERE created_at >= '" . gmdate('Y-m-d 00:00:00') . "'")->fetch()['c'];
+    $toolsTotal = (int)$db->query('SELECT COUNT(*) c FROM ai_tools')->fetch()['c'];
+    $activeTools = (int)$db->query('SELECT COUNT(*) c FROM ai_tools WHERE enabled = 1')->fetch()['c'];
 
     $aiReady = q_setting('ai_enabled', '0') === '1' && q_setting('ai_api_key', '') !== '' && (q_flags()['ai'] ?? false);
     $smsLive = q_setting('sms_mode', 'log') === 'live';
-    $activeTools = (int)$db->query('SELECT COUNT(*) c FROM ai_tools WHERE enabled = 1')->fetch()['c'];
+    $creditsOn = q_setting('credits_enabled', '0') === '1';
 
-    $html = '<div class="grid">'
-        . '<div class="stat"><div class="n">' . $users . '</div><div class="l">کل کاربران (' . $usersToday . ' امروز)</div></div>'
-        . '<div class="stat"><div class="n">' . $jobs . '</div><div class="l">کل کارهای AI (' . $jobsToday . ' امروز)</div></div>'
-        . '<div class="stat"><div class="n">' . $queued . '</div><div class="l">در صف / در حال اجرا</div></div>'
-        . '<div class="stat"><div class="n">' . $failed . '</div><div class="l">ناموفق</div></div>'
-        . '<div class="stat"><div class="n">' . $smsToday . '</div><div class="l">پیامک امروز</div></div>'
+    $fa = static fn($n): string => q_admin_fa_num($n);
+    $stat = static function (string $cls, string $icon, string $label, string $num, string $sub): string {
+        return '<div class="stat ' . $cls . '"><div class="stat-top"><span class="tile">' . q_admin_icon($icon, 20) . '</span><span class="l">' . q_h($label) . '</span></div>'
+            . '<div class="n">' . q_h($num) . '</div><div class="sub">' . $sub . '</div></div>';
+    };
+
+    /* دسترسی سریع */
+    $html = '<div class="quick">'
+        . '<a href="' . q_admin_url('tools') . '">' . q_admin_icon('sparkles', 19) . '<span>مدیریت ابزارهای هوش مصنوعی</span></a>'
+        . '<a href="' . q_admin_url('jobs', ['st' => 'queued']) . '">' . q_admin_icon('activity', 19) . '<span>کارهای در انتظار (' . $fa($queued) . ')</span></a>'
+        . '<a href="' . q_admin_url('announcements') . '">' . q_admin_icon('megaphone', 19) . '<span>مدیریت اعلان‌ها</span></a>'
+        . '<a href="' . q_admin_url('settings') . '">' . q_admin_icon('settings', 19) . '<span>تنظیمات سرویس‌ها</span></a>'
         . '</div>';
 
-    $html .= '<div class="card"><h2>وضعیت سرویس‌ها</h2><table>'
-        . '<tr><td>هوش مصنوعی</td><td>' . ($aiReady ? '<span class="badge on">فعال</span>' : '<span class="badge off">غیرفعال</span>') . '</td>'
-        . '<td>کلید API: ' . (q_setting('ai_api_key', '') !== '' ? 'تنظیم شده' : 'تنظیم نشده') . ' · ابزارهای فعال: ' . $activeTools . '</td></tr>'
-        . '<tr><td>پیامک (ippanel)</td><td>' . ($smsLive ? '<span class="badge on">ارسال واقعی</span>' : '<span class="badge warn">حالت آزمایشی</span>') . '</td>'
-        . '<td>کلید: ' . (q_setting('sms_api_key', '') !== '' ? 'تنظیم شده' : 'تنظیم نشده') . '</td></tr>'
-        . '<tr><td>کردیت</td><td>' . (q_setting('credits_enabled', '0') === '1' ? '<span class="badge on">فعال</span>' : '<span class="badge off">غیرفعال</span>') . '</td><td>تا زمان عرضه غیرفعال بماند</td></tr>'
-        . '</table></div>';
+    /* کارت‌های آماری */
+    $html .= '<div class="grid">'
+        . $stat('green', 'users', 'کاربران', $fa($users), 'امروز: ' . $fa($usersToday) . ' نفر')
+        . $stat('blue', 'eye', 'کارهای هوش مصنوعی', $fa($jobs), 'امروز: ' . $fa($jobsToday) . ' · ناموفق: ' . $fa($failed))
+        . $stat('cyan', 'clock', 'در صف / در حال اجرا', $fa($queued), 'پیامک امروز: ' . $fa($smsToday))
+        . $stat('purple', 'box', 'ابزارهای فعال', $fa($activeTools), 'از ' . $fa($toolsTotal) . ' ابزار ثبت‌شده')
+        . '</div>';
 
+    /* نمودار ۱۴ روز گذشته */
+    $monthNames = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+    $since = gmdate('Y-m-d 00:00:00', time() - 13 * 86400);
+    $stmt = $db->prepare('SELECT DATE(created_at) d, COUNT(*) c FROM ai_jobs WHERE created_at >= ? GROUP BY DATE(created_at)');
+    $stmt->execute([$since]);
+    $byDay = [];
+    foreach ($stmt as $row) {
+        $byDay[(string)$row['d']] = (int)$row['c'];
+    }
+    $days = [];
+    $maxDay = 0;
+    for ($i = 13; $i >= 0; $i--) {
+        $ts = time() - $i * 86400;
+        $key = gmdate('Y-m-d', $ts);
+        [$jy, $jm, $jd] = q_admin_jalali((int)gmdate('Y', $ts), (int)gmdate('n', $ts), (int)gmdate('j', $ts));
+        $cnt = $byDay[$key] ?? 0;
+        if ($cnt > $maxDay) {
+            $maxDay = $cnt;
+        }
+        $days[] = ['label' => $fa($jd) . ' ' . $monthNames[$jm - 1], 'count' => $cnt];
+    }
+    $bars = '';
+    foreach ($days as $d) {
+        if ($d['count'] > 0) {
+            $h = $maxDay > 0 ? (int)round(150 * $d['count'] / $maxDay) : 0;
+            if ($h < 8) {
+                $h = 8;
+            }
+            $bars .= '<div class="col" title="' . q_h($d['label'] . ': ' . $fa($d['count'])) . '"><span class="bar" style="height:' . $h . 'px"></span><span class="lbl">' . q_h($d['label']) . '</span></div>';
+        } else {
+            $bars .= '<div class="col" title="' . q_h($d['label'] . ': ' . $fa(0)) . '"><span class="bar zero"></span><span class="lbl">' . q_h($d['label']) . '</span></div>';
+        }
+    }
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('chart', 19) . ' کارهای ۱۴ روز گذشته</h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('jobs') . '">آمار کامل</a></div>'
+        . '<div class="chart">' . $bars . '</div>'
+        . '<div class="legend"><i></i> کار هوش مصنوعی در روز</div></div>';
+
+    /* آخرین اعلان‌ها و آخرین ورودها */
+    $annRows = $db->query('SELECT title, is_active, created_at FROM announcements ORDER BY id DESC LIMIT 5')->fetchAll();
+    $annHtml = '';
+    if (!$annRows) {
+        $annHtml = '<div class="empty">اعلانی ثبت نشده است.</div>';
+    } else {
+        foreach ($annRows as $a) {
+            $annHtml .= '<div class="list-row"><div class="who">' . q_h($a['title']) . '<small>' . q_h(q_admin_ago($a['created_at'])) . '</small></div>'
+                . ((int)$a['is_active'] === 1 ? '<span class="badge on">فعال</span>' : '<span class="badge off">غیرفعال</span>') . '</div>';
+        }
+    }
+
+    $loginRows = $db->query('SELECT s.ip, s.created_at, u.phone FROM sessions s LEFT JOIN users u ON u.id = s.user_id ORDER BY s.id DESC LIMIT 6')->fetchAll();
+    $loginHtml = '';
+    if (!$loginRows) {
+        $loginHtml = '<div class="empty">ورودی ثبت نشده است.</div>';
+    } else {
+        foreach ($loginRows as $l) {
+            $loginHtml .= '<div class="list-row"><span class="badge on">موفق</span>'
+                . '<span class="ip" style="flex:1" title="' . q_h($l['phone'] ?? '') . '">' . q_h($l['ip'] ?: '-') . '</span>'
+                . '<span class="meta">' . q_h(q_admin_ago($l['created_at'])) . '</span></div>';
+        }
+    }
+
+    $html .= '<div class="grid-2">'
+        . '<div class="card"><div class="card-head"><h2>' . q_admin_icon('megaphone', 19) . ' آخرین اعلان‌ها</h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('announcements') . '">همه</a></div>' . $annHtml . '</div>'
+        . '<div class="card"><div class="card-head"><h2>' . q_admin_icon('shield', 19) . ' آخرین ورودها</h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('account') . '">امنیت</a></div>' . $loginHtml . '</div>'
+        . '</div>';
+
+    /* وضعیت سرویس‌ها */
+    $keySet = q_setting('ai_api_key', '') !== '' ? 'تنظیم شده' : 'تنظیم نشده';
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('layers', 19) . ' وضعیت سرویس‌ها</h2></div>'
+        . '<div class="status-pills">'
+        . ($aiReady ? '<span class="badge on">هوش مصنوعی فعال</span>' : '<span class="badge off">هوش مصنوعی غیرفعال</span>')
+        . ($smsLive ? '<span class="badge on">پیامک واقعی</span>' : '<span class="badge warn">پیامک آزمایشی</span>')
+        . ($creditsOn ? '<span class="badge on">کردیت فعال</span>' : '<span class="badge off">کردیت غیرفعال</span>')
+        . '</div>'
+        . '<div class="muted" style="text-align:center;margin:12px 0">کلید API هوش مصنوعی: ' . q_h($keySet) . ' · کلید پیامک: ' . q_h(q_setting('sms_api_key', '') !== '' ? 'تنظیم شده' : 'تنظیم نشده')
+        . ' · ابزارهای فعال: ' . $fa($activeTools) . ' از ' . $fa($toolsTotal) . '</div>'
+        . '<div style="text-align:center"><a class="pill-btn" href="' . q_admin_url('settings') . '">مشاهده جزئیات</a></div></div>';
+
+    /* آخرین کارهای هوش مصنوعی */
     $stmt = $db->query('SELECT j.id, j.tool, j.status, j.created_at, j.error, u.phone FROM ai_jobs j LEFT JOIN users u ON u.id = j.user_id ORDER BY j.id DESC LIMIT 10');
-    $html .= '<div class="card"><h2>آخرین کارهای هوش مصنوعی</h2><table><tr><th>#</th><th>ابزار</th><th>کاربر</th><th>وضعیت</th><th>زمان</th><th></th></tr>';
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('activity', 19) . ' آخرین کارهای هوش مصنوعی</h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('jobs') . '">همه</a></div><div class="table-wrap"><table><tr><th>#</th><th>ابزار</th><th>کاربر</th><th>وضعیت</th><th>زمان</th><th></th></tr>';
     foreach ($stmt as $j) {
-        $html .= '<tr><td>' . (int)$j['id'] . '</td><td>' . q_h($j['tool']) . '</td><td>' . q_h($j['phone'] ?? '-') . '</td><td>' . q_h($j['status']) . '</td><td>' . q_h($j['created_at']) . '</td>'
+        $st = $j['status'] === 'done' ? 'on' : ($j['status'] === 'failed' ? 'off' : 'warn');
+        $html .= '<tr><td>' . q_admin_fa_num((int)$j['id']) . '</td><td>' . q_h($j['tool']) . '</td><td dir="ltr">' . q_h($j['phone'] ?? '-') . '</td>'
+            . '<td><span class="badge ' . $st . '">' . q_h($j['status']) . '</span></td><td>' . q_h(q_admin_ago($j['created_at'])) . '</td>'
             . '<td><a href="' . q_admin_url('job', ['id' => (int)$j['id']]) . '">جزئیات</a></td></tr>';
     }
-    $html .= '</table></div>';
+    $html .= '</table></div></div>';
     echo q_admin_page('داشبورد', $html);
 }
 
@@ -390,24 +726,29 @@ function q_admin_users(): void
     $stmt = $db->prepare("SELECT * FROM users $where ORDER BY id DESC LIMIT $per OFFSET " . (($page - 1) * $per));
     $stmt->execute($args);
 
-    $html = '<div class="card"><h2>کاربران (' . $total . ')</h2><form class="row" method="get" action="/admin/">'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('users', 19) . ' کاربران <span class="muted">(' . q_admin_fa_num($total) . ')</span></h2></div>'
+        . '<form class="row" method="get" action="/admin/">'
         . '<input type="hidden" name="r" value="users"><div><input name="q" value="' . q_h($q) . '" placeholder="جستجوی شماره یا نام"></div>'
-        . '<div style="flex:0"><button type="submit">جستجو</button></div></form><hr><table>'
+        . '<div style="flex:0"><button type="submit">جستجو</button></div></form>'
+        . '<div class="table-wrap" style="margin-top:10px"><table>'
         . '<tr><th>#</th><th>موبایل</th><th>نام</th><th>پلن</th><th>کردیت</th><th>سهمیه روزانه</th><th>وضعیت</th><th>عضویت</th></tr>';
     foreach ($stmt as $u) {
-        $html .= '<tr><td>' . (int)$u['id'] . '</td><td><a href="' . q_admin_url('user', ['id' => (int)$u['id']]) . '">' . q_h($u['phone']) . '</a></td>'
-            . '<td>' . q_h($u['name'] ?? '') . '</td><td>' . q_h($u['plan_slug']) . '</td><td>' . (int)$u['credits'] . '</td>'
+        $html .= '<tr><td>' . q_admin_fa_num((int)$u['id']) . '</td><td dir="ltr"><a href="' . q_admin_url('user', ['id' => (int)$u['id']]) . '">' . q_h($u['phone']) . '</a></td>'
+            . '<td>' . q_h($u['name'] ?? '') . '</td><td>' . q_h($u['plan_slug']) . '</td><td>' . q_admin_fa_num((int)$u['credits']) . '</td>'
             . '<td>' . q_h($u['ai_daily_limit'] ?? 'پلن') . '</td>'
             . '<td>' . (!empty($u['is_blocked']) ? '<span class="badge off">مسدود</span>' : '<span class="badge on">فعال</span>') . '</td>'
             . '<td>' . q_h(mb_substr((string)$u['created_at'], 0, 10)) . '</td></tr>';
     }
-    $html .= '</table>';
+    if (!$stmt->rowCount()) {
+        $html .= '<tr><td colspan="8"><div class="empty">کاربری پیدا نشد.</div></td></tr>';
+    }
+    $html .= '</table></div>';
     if ($total > $per) {
         $pages = (int)ceil($total / $per);
         $html .= '<div class="pager">';
         for ($i = 1; $i <= $pages; $i++) {
             $url = q_admin_url('users', ['q' => $q, 'p' => $i]);
-            $html .= $i === $page ? '<b>' . $i . '</b>' : '<a href="' . q_h($url) . '">' . $i . '</a>';
+            $html .= $i === $page ? '<b>' . q_admin_fa_num($i) . '</b>' : '<a href="' . q_h($url) . '">' . q_admin_fa_num($i) . '</a>';
         }
         $html .= '</div>';
     }
@@ -468,20 +809,21 @@ function q_admin_user(int $id): void
         q_redirect(q_admin_url('users'));
     }
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>کاربر ' . q_h($u['phone']) . ' <span class="muted">#' . $id . '</span></h2>'
-        . '<p class="muted">نام: ' . q_h($u['name'] ?? '-') . ' · عضویت: ' . q_h($u['created_at']) . ' · آخرین بازدید: ' . q_h($u['last_seen_at'] ?? '-') . '</p>'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('user', 19) . ' کاربر <span dir="ltr">' . q_h($u['phone']) . '</span> <span class="muted">#' . q_admin_fa_num($id) . '</span></h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('users') . '">بازگشت</a></div>'
+        . '<p class="muted">نام: ' . q_h($u['name'] ?? '-') . ' · عضویت: ' . q_h($u['created_at']) . ' · آخرین بازدید: ' . q_h($u['last_seen_at'] ?? '-') . '</p></div>'
         . '<div class="grid">'
-        . '<div class="card"><h2>وضعیت حساب</h2><form method="post" action="/admin/?r=users">'
+        . '<div class="card"><h2>' . q_admin_icon('shield', 18) . ' وضعیت حساب</h2><form method="post" action="/admin/?r=users">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="id" value="' . $id . '">'
         . (!empty($u['is_blocked'])
             ? '<input type="hidden" name="act" value="unblock"><button type="submit">رفع مسدودی</button>'
             : '<input type="hidden" name="act" value="block"><button class="danger" type="submit">مسدود کردن</button>')
         . '</form></div>'
-        . '<div class="card"><h2>کردیت (فعلی: ' . (int)$u['credits'] . ')</h2><form method="post" action="/admin/?r=users">'
+        . '<div class="card"><h2>' . q_admin_icon('tag', 18) . ' کردیت <span class="muted">(فعلی: ' . q_admin_fa_num((int)$u['credits']) . ')</span></h2><form method="post" action="/admin/?r=users">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="act" value="credits">'
         . '<div class="row"><div><label>تغییر (+ یا -)</label><input type="number" name="delta" value="0"></div>'
         . '<div><label>دلیل</label><input name="reason" value="تغییر دستی توسط مدیر"></div><div style="flex:0"><button type="submit">اعمال</button></div></div></form></div>'
-        . '<div class="card"><h2>پلن</h2><form method="post" action="/admin/?r=users">'
+        . '<div class="card"><h2>' . q_admin_icon('sparkles', 18) . ' پلن</h2><form method="post" action="/admin/?r=users">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="act" value="plan">'
         . '<div class="row"><div><label>پلن</label><select name="plan_slug">';
     foreach ($db->query('SELECT slug, title FROM plans ORDER BY sort') as $p) {
@@ -489,27 +831,34 @@ function q_admin_user(int $id): void
     }
     $html .= '</select></div><div><label>مدت (روز، ۰ = بدون انقضا)</label><input type="number" name="days" value="0" min="0"></div>'
         . '<div style="flex:0"><button type="submit">ذخیره</button></div></div></form></div>'
-        . '<div class="card"><h2>سهمیهٔ روزانهٔ اختصاصی</h2><form method="post" action="/admin/?r=users">'
+        . '<div class="card"><h2>' . q_admin_icon('clock', 18) . ' سهمیهٔ روزانهٔ اختصاصی</h2><form method="post" action="/admin/?r=users">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="act" value="limit">'
         . '<label>خالی = طبق پلن</label><div class="row"><div><input type="number" name="ai_daily_limit" min="0" value="' . q_h($u['ai_daily_limit'] ?? '') . '"></div>'
         . '<div style="flex:0"><button type="submit">ذخیره</button></div></div></form></div>'
-        . '</div></div>';
+        . '</div>';
 
     $stmt = $db->prepare('SELECT * FROM ai_jobs WHERE user_id = ? ORDER BY id DESC LIMIT 20');
     $stmt->execute([$id]);
-    $html .= '<div class="card"><h2>آخرین کارها</h2><table><tr><th>#</th><th>ابزار</th><th>وضعیت</th><th>هزینه</th><th>زمان</th></tr>';
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('activity', 19) . ' آخرین کارها</h2></div><div class="table-wrap"><table><tr><th>#</th><th>ابزار</th><th>وضعیت</th><th>هزینه</th><th>زمان</th></tr>';
     foreach ($stmt as $j) {
-        $html .= '<tr><td><a href="' . q_admin_url('job', ['id' => (int)$j['id']]) . '">' . (int)$j['id'] . '</a></td><td>' . q_h($j['tool']) . '</td><td>' . q_h($j['status']) . '</td><td>' . (int)$j['credits_charged'] . '</td><td>' . q_h($j['created_at']) . '</td></tr>';
+        $st = $j['status'] === 'done' ? 'on' : ($j['status'] === 'failed' ? 'off' : 'warn');
+        $html .= '<tr><td><a href="' . q_admin_url('job', ['id' => (int)$j['id']]) . '">' . q_admin_fa_num((int)$j['id']) . '</a></td><td>' . q_h($j['tool']) . '</td><td><span class="badge ' . $st . '">' . q_h($j['status']) . '</span></td><td>' . q_admin_fa_num((int)$j['credits_charged']) . '</td><td>' . q_h($j['created_at']) . '</td></tr>';
     }
-    $html .= '</table></div>';
+    if (!$stmt->rowCount()) {
+        $html .= '<tr><td colspan="5"><div class="empty">کاری ثبت نشده است.</div></td></tr>';
+    }
+    $html .= '</table></div></div>';
 
     $stmt = $db->prepare('SELECT * FROM credit_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 20');
     $stmt->execute([$id]);
-    $html .= '<div class="card"><h2>گردش کردیت</h2><table><tr><th>تغییر</th><th>دلیل</th><th>زمان</th></tr>';
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('layers', 19) . ' گردش کردیت</h2></div><div class="table-wrap"><table><tr><th>تغییر</th><th>دلیل</th><th>زمان</th></tr>';
     foreach ($stmt as $l) {
-        $html .= '<tr><td>' . (int)$l['delta'] . '</td><td>' . q_h($l['reason'] ?? '') . '</td><td>' . q_h($l['created_at']) . '</td></tr>';
+        $html .= '<tr><td dir="ltr">' . q_admin_fa_num((int)$l['delta']) . '</td><td>' . q_h($l['reason'] ?? '') . '</td><td>' . q_h($l['created_at']) . '</td></tr>';
     }
-    $html .= '</table></div>';
+    if (!$stmt->rowCount()) {
+        $html .= '<tr><td colspan="3"><div class="empty">گردشی ثبت نشده است.</div></td></tr>';
+    }
+    $html .= '</table></div></div>';
     echo q_admin_page('کاربر', $html);
 }
 
@@ -518,12 +867,12 @@ function q_admin_user(int $id): void
 function q_admin_plans(): void
 {
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>پلن‌ها</h2><p class="muted">فقط دو پلن رایگان و پرو وجود دارد. تا زمان عرضه همه‌چیز رایگان است.</p>';
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('tag', 19) . ' پلن‌ها</h2></div><p class="muted">فقط دو پلن رایگان و پرو وجود دارد. تا زمان عرضه همه‌چیز رایگان است.</p></div>';
     foreach (q_db()->query('SELECT * FROM plans ORDER BY sort') as $p) {
         $feat = implode("\n", json_decode((string)$p['features_json'], true) ?: []);
-        $html .= '<form method="post" action="/admin/?r=plans" style="border:1px solid #283056;border-radius:10px;padding:12px;margin-bottom:12px">'
+        $html .= '<div class="card"><form method="post" action="/admin/?r=plans">'
             . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="slug" value="' . q_h($p['slug']) . '">'
-            . '<h2>' . q_h($p['title']) . ' <span class="muted">(' . q_h($p['slug']) . ')</span></h2>'
+            . '<div class="card-head"><h2>' . q_admin_icon('tag', 18) . ' ' . q_h($p['title']) . ' <span class="muted">(' . q_h($p['slug']) . ')</span></h2></div>'
             . '<div class="row"><div><label>عنوان</label><input name="title" value="' . q_h($p['title']) . '"></div>'
             . '<div><label>قیمت (تومان)</label><input type="number" name="price_toman" value="' . (int)$p['price_toman'] . '"></div>'
             . '<div><label>مدت (روز)</label><input type="number" name="days" value="' . (int)$p['days'] . '"></div>'
@@ -532,9 +881,8 @@ function q_admin_plans(): void
             . '<div><label>ترتیب</label><input type="number" name="sort" value="' . (int)$p['sort'] . '"></div></div>'
             . '<label>ویژگی‌ها (هر خط یک مورد)</label><textarea name="features">' . q_h($feat) . '</textarea>'
             . '<label><input type="checkbox" name="is_active" value="1" style="width:auto"' . ((int)$p['is_active'] === 1 ? ' checked' : '') . '> فعال</label>'
-            . '<div style="margin-top:10px"><button type="submit">ذخیره</button></div></form>';
+            . '<div style="margin-top:12px"><button type="submit">ذخیره</button></div></form></div>';
     }
-    $html .= '</div>';
     echo q_admin_page('پلن‌ها', $html);
 }
 
@@ -568,19 +916,18 @@ function q_admin_plans_post(): void
 
 function q_admin_tools(): void
 {
-    $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>ابزارهای هوش مصنوعی</h2><p class="muted">برای فعال شدن هر ابزار کلید اصلی «ai» و «ai_enabled» باید فعال باشد و کلید API تنظیم شده باشد.</p><table>'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('sparkles', 19) . ' ابزارهای هوش مصنوعی</h2></div>'
+        . '<p class="muted">برای فعال شدن هر ابزار کلید اصلی «ai» و «ai_enabled» باید فعال باشد و کلید API تنظیم شده باشد.</p>'
+        . '<div class="table-wrap"><table>'
         . '<tr><th>ابزار</th><th>نوع</th><th>فعال</th><th>هزینه کردیت</th><th>روزانه</th><th>مدل</th><th></th></tr>';
     foreach (q_db()->query('SELECT * FROM ai_tools ORDER BY sort, slug') as $t) {
         $html .= '<tr><td><b>' . q_h($t['title_fa']) . '</b><div class="muted">' . q_h($t['slug']) . ' — ' . q_h($t['description_fa'] ?? '') . '</div></td>'
             . '<td>' . q_h($t['kind']) . '</td>'
             . '<td>' . ((int)$t['enabled'] === 1 ? '<span class="badge on">بله</span>' : '<span class="badge off">خیر</span>') . '</td>'
-            . '<td>' . (int)$t['credit_cost'] . '</td><td>' . q_h($t['daily_limit'] ?? '-') . '</td><td>' . q_h($t['model'] ?? '-') . '</td>'
+            . '<td>' . q_admin_fa_num((int)$t['credit_cost']) . '</td><td>' . q_h($t['daily_limit'] ?? '-') . '</td><td dir="ltr">' . q_h($t['model'] ?? '-') . '</td>'
             . '<td><a class="btn small ghost" href="' . q_admin_url('tool', ['slug' => $t['slug']]) . '">ویرایش</a></td></tr>';
     }
-    foreach (q_db()->query('SELECT * FROM ai_jobs ORDER BY id DESC LIMIT 0') as $_) {
-    }
-    $html .= '</table></div>';
+    $html .= '</table></div></div>';
     echo q_admin_page('ابزارهای هوش مصنوعی', $html);
 }
 
@@ -615,7 +962,8 @@ function q_admin_tool_edit(string $slug): void
         q_redirect(q_admin_url('tools'));
     }
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>ویرایش ابزار: ' . q_h($tool['title_fa']) . ' <span class="muted">(' . q_h($slug) . ')</span></h2>'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('sparkles', 19) . ' ویرایش ابزار: ' . q_h($tool['title_fa']) . ' <span class="muted">(' . q_h($slug) . ')</span></h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('tools') . '">بازگشت</a></div>'
         . '<form method="post" action="/admin/?r=tool&slug=' . q_h($slug) . '">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '">'
         . '<div class="row"><div><label>عنوان</label><input name="title_fa" value="' . q_h($tool['title_fa']) . '"></div>'
@@ -628,7 +976,7 @@ function q_admin_tool_edit(string $slug): void
         . '<label>مسیر سرویس (endpoint_path) برای image_edit / audio_edit / video_gen</label><input dir="ltr" name="endpoint_path" value="' . q_h($tool['endpoint_path'] ?? '') . '" placeholder="/images/edits">'
         . '<label>دستور پیش‌فرض (prompt_prefix)</label><textarea name="prompt_prefix">' . q_h($tool['prompt_prefix'] ?? '') . '</textarea>'
         . '<label><input type="checkbox" name="enabled" value="1" style="width:auto"' . ((int)$tool['enabled'] === 1 ? ' checked' : '') . '> فعال</label>'
-        . '<div style="margin-top:12px"><button type="submit">ذخیره</button> <a class="btn ghost" href="' . q_admin_url('tools') . '">بازگشت</a></div></form></div>';
+        . '<div style="margin-top:14px"><button type="submit">ذخیره</button> <a class="btn ghost" href="' . q_admin_url('tools') . '">بازگشت</a></div></form></div>';
     echo q_admin_page('ویرایش ابزار', $html);
 }
 
@@ -637,13 +985,14 @@ function q_admin_tool_edit(string $slug): void
 function q_admin_flags(): void
 {
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>پرچم‌های قابلیت</h2><p class="muted">این پرچم‌ها به اپ گفته می‌شوند کدام بخش‌ها فعال‌اند. تا زمان تست همه خاموش بمانند.</p>'
-        . '<form method="post" action="/admin/?r=flags"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><table><tr><th>نام</th><th>توضیح</th><th>فعال</th></tr>';
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('flag', 19) . ' پرچم‌های قابلیت</h2></div>'
+        . '<p class="muted">این پرچم‌ها به اپ گفته می‌شوند کدام بخش‌ها فعال‌اند. تا زمان تست همه خاموش بمانند.</p>'
+        . '<form method="post" action="/admin/?r=flags"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><div class="table-wrap"><table><tr><th>نام</th><th>توضیح</th><th>فعال</th></tr>';
     foreach (q_db()->query('SELECT * FROM feature_flags ORDER BY name') as $f) {
         $html .= '<tr><td dir="ltr"><code>' . q_h($f['name']) . '</code></td><td>' . q_h($f['description_fa'] ?? '') . '</td>'
             . '<td><input type="checkbox" name="flags[' . q_h($f['name']) . ']" value="1" style="width:auto"' . ((int)$f['enabled'] === 1 ? ' checked' : '') . '></td></tr>';
     }
-    $html .= '</table><div style="margin-top:12px"><button type="submit">ذخیره</button></div></form></div>';
+    $html .= '</table></div><div style="margin-top:14px"><button type="submit">ذخیره</button></div></form></div>';
     echo q_admin_page('پرچم‌های قابلیت', $html);
 }
 
@@ -671,7 +1020,7 @@ function q_admin_settings(): void
 
     $html = '<form method="post" action="/admin/?r=settings"><input type="hidden" name="csrf" value="' . q_h($csrf) . '">';
 
-    $html .= '<div class="card"><h2>عمومی</h2><div class="row">'
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('settings', 19) . ' عمومی</h2></div><div class="row">'
         . '<div><label>نام اپ</label><input name="s[app_name]" value="' . q_h($val('app_name', 'قابچی')) . '"></div>'
         . '<div><label>حداقل نسخه اپ</label><input type="number" name="s[app_min_version]" value="' . q_h($val('app_min_version', '1')) . '"></div>'
         . '<div><label>آخرین نسخه اپ (versionCode)</label><input type="number" name="s[app_latest_version]" value="' . q_h($val('app_latest_version', '0')) . '"></div>'
@@ -682,7 +1031,7 @@ function q_admin_settings(): void
         . '<label><input type="checkbox" name="s[credits_enabled]" value="1" style="width:auto"' . $check('credits_enabled') . '> کسر کردیت (تا زمان عرضه خاموش بماند)</label>'
         . '</div>';
 
-    $html .= '<div class="card"><h2>هوش مصنوعی (آبان AI / OpenAI-compatible)</h2>'
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('sparkles', 19) . ' هوش مصنوعی (آبان AI / OpenAI-compatible)</h2></div>'
         . '<label><input type="checkbox" name="s[ai_enabled]" value="1" style="width:auto"' . $check('ai_enabled') . '> ai_enabled — کلید اصلی API هوش مصنوعی</label>'
         . '<div class="row"><div><label>آدرس پایه API</label><input dir="ltr" name="s[ai_base_url]" value="' . q_h($val('ai_base_url', 'https://api.aban.ai/v1')) . '"></div>'
         . '<div><label>کلید API ' . $secretState('ai_api_key') . '</label><input type="password" dir="ltr" name="s_ai_api_key" placeholder="خالی = بدون تغییر" autocomplete="off"></div></div>'
@@ -698,7 +1047,7 @@ function q_admin_settings(): void
         . '<div><label>حداکثر حجم آپلود (مگابایت)</label><input type="number" name="s[max_upload_mb]" value="' . q_h($val('max_upload_mb', '60')) . '"></div></div>'
         . '<p class="muted">مسیرهای سازگار OpenAI: <code>/chat/completions</code> · <code>/audio/transcriptions</code> · <code>/images/generations</code> · <code>/audio/speech</code></p></div>';
 
-    $html .= '<div class="card"><h2>پیامک (ippanel.com)</h2>'
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('sms', 19) . ' پیامک (ippanel.com)</h2></div>'
         . '<div class="row"><div><label>حالت ارسال</label><select name="s[sms_mode]"><option value="log"' . ($val('sms_mode', 'log') !== 'live' ? ' selected' : '') . '>آزمایشی (بدون ارسال واقعی)</option><option value="live"' . ($val('sms_mode') === 'live' ? ' selected' : '') . '>واقعی (live)</option></select></div>'
         . '<div><label>آدرس پایه</label><input dir="ltr" name="s[sms_base_url]" value="' . q_h($val('sms_base_url', 'https://edge.ippanel.com/v1')) . '"></div>'
         . '<div><label>کلید API ' . $secretState('sms_api_key') . '</label><input type="password" dir="ltr" name="s_sms_api_key" placeholder="خالی = بدون تغییر" autocomplete="off"></div></div>'
@@ -758,21 +1107,27 @@ function q_admin_settings_post(): void
 function q_admin_sms(): void
 {
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>ارسال آزمایشی پیامک</h2><form method="post" action="/admin/?r=sms" class="row">'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('sms', 19) . ' ارسال آزمایشی پیامک</h2>'
+        . (q_setting('sms_mode', 'log') === 'live' ? '<span class="badge on">ارسال واقعی</span>' : '<span class="badge warn">آزمایشی</span>') . '</div>'
+        . '<form method="post" action="/admin/?r=sms" class="row">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="test">'
         . '<div><label>شماره موبایل</label><input dir="ltr" name="phone" placeholder="09123456789"></div>'
         . '<div><label>متن</label><input name="message" value="پیام آزمایشی قابچی"></div>'
         . '<div style="flex:0"><button type="submit">ارسال</button></div></form>'
-        . '<p class="muted">حالت فعلی: ' . (q_setting('sms_mode', 'log') === 'live' ? 'ارسال واقعی' : 'آزمایشی (فقط ثبت در لاگ)') . '</p></div>';
+        . '<p class="muted" style="margin:10px 0 0">حالت فعلی: ' . (q_setting('sms_mode', 'log') === 'live' ? 'ارسال واقعی' : 'آزمایشی (فقط ثبت در لاگ)') . '</p></div>';
 
-    $html .= '<div class="card"><h2>آخرین پیامک‌ها</h2><table><tr><th>#</th><th>شماره</th><th>کاربرد</th><th>وضعیت</th><th>متن</th><th>زمان</th></tr>';
-    foreach (q_db()->query('SELECT * FROM sms_log ORDER BY id DESC LIMIT 60') as $r) {
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('inbox', 19) . ' آخرین پیامک‌ها</h2></div><div class="table-wrap"><table><tr><th>#</th><th>شماره</th><th>کاربرد</th><th>وضعیت</th><th>متن</th><th>زمان</th></tr>';
+    $rows = q_db()->query('SELECT * FROM sms_log ORDER BY id DESC LIMIT 60');
+    foreach ($rows as $r) {
         $st = $r['status'] === 'sent' ? 'on' : ($r['status'] === 'test' ? 'warn' : 'off');
-        $html .= '<tr><td>' . (int)$r['id'] . '</td><td>' . q_h($r['phone']) . '</td><td>' . q_h($r['purpose']) . '</td>'
+        $html .= '<tr><td>' . q_admin_fa_num((int)$r['id']) . '</td><td dir="ltr">' . q_h($r['phone']) . '</td><td>' . q_h($r['purpose']) . '</td>'
             . '<td><span class="badge ' . $st . '">' . q_h($r['status']) . '</span></td>'
             . '<td>' . q_h(mb_substr((string)$r['message'], 0, 100)) . '</td><td>' . q_h($r['created_at']) . '</td></tr>';
     }
-    $html .= '</table></div>';
+    if (!$rows->rowCount()) {
+        $html .= '<tr><td colspan="6"><div class="empty">پیامکی ثبت نشده است.</div></td></tr>';
+    }
+    $html .= '</table></div></div>';
     echo q_admin_page('پیامک‌ها', $html);
 }
 
@@ -801,26 +1156,29 @@ function q_admin_jobs(): void
         $where = 'WHERE j.status = ?';
         $args = [$filter];
     }
-    $html = '<div class="card"><h2>کارهای هوش مصنوعی</h2>'
-        . '<form method="post" action="/admin/?r=jobs" style="margin-bottom:10px"><input type="hidden" name="csrf" value="' . q_h($csrf) . '">'
-        . '<input type="hidden" name="act" value="work"><button type="submit">پردازش کارهای در صف (حداکثر ۲ کار)</button></form>'
-        . '<div class="pager"><a href="' . q_admin_url('jobs') . '">همه</a>'
-        . ' <a href="' . q_admin_url('jobs', ['st' => 'queued']) . '">در صف</a>'
-        . ' <a href="' . q_admin_url('jobs', ['st' => 'processing']) . '">در حال اجرا</a>'
-        . ' <a href="' . q_admin_url('jobs', ['st' => 'done']) . '">موفق</a>'
-        . ' <a href="' . q_admin_url('jobs', ['st' => 'failed']) . '">ناموفق</a></div>'
-        . '<table><tr><th>#</th><th>ابزار</th><th>کاربر</th><th>وضعیت</th><th>زمان اجرا</th><th>خطا</th><th>زمان</th></tr>';
+    $tabs = ['' => 'همه', 'queued' => 'در صف', 'processing' => 'در حال اجرا', 'done' => 'موفق', 'failed' => 'ناموفق'];
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('activity', 19) . ' کارهای هوش مصنوعی</h2>'
+        . '<form method="post" action="/admin/?r=jobs"><input type="hidden" name="csrf" value="' . q_h($csrf) . '">'
+        . '<input type="hidden" name="act" value="work"><button class="small" type="submit">پردازش کارهای در صف</button></form></div>'
+        . '<div class="filters">';
+    foreach ($tabs as $k => $lbl) {
+        $html .= '<a href="' . q_admin_url('jobs', $k === '' ? [] : ['st' => $k]) . '"' . ($filter === $k ? ' style="background:var(--blue);color:#fff"' : '') . '>' . q_h($lbl) . '</a>';
+    }
+    $html .= '</div><div class="table-wrap"><table><tr><th>#</th><th>ابزار</th><th>کاربر</th><th>وضعیت</th><th>زمان اجرا</th><th>خطا</th><th>زمان</th></tr>';
     $stmt = q_db()->prepare("SELECT j.*, u.phone FROM ai_jobs j LEFT JOIN users u ON u.id = j.user_id $where ORDER BY j.id DESC LIMIT 80");
     $stmt->execute($args);
     foreach ($stmt as $j) {
         $st = $j['status'] === 'done' ? 'on' : ($j['status'] === 'failed' ? 'off' : 'warn');
-        $html .= '<tr><td><a href="' . q_admin_url('job', ['id' => (int)$j['id']]) . '">' . (int)$j['id'] . '</a></td>'
-            . '<td>' . q_h($j['tool']) . '</td><td>' . q_h($j['phone'] ?? '-') . '</td>'
+        $html .= '<tr><td><a href="' . q_admin_url('job', ['id' => (int)$j['id']]) . '">' . q_admin_fa_num((int)$j['id']) . '</a></td>'
+            . '<td>' . q_h($j['tool']) . '</td><td dir="ltr">' . q_h($j['phone'] ?? '-') . '</td>'
             . '<td><span class="badge ' . $st . '">' . q_h($j['status']) . '</span></td>'
             . '<td>' . ($j['latency_ms'] !== null ? ((int)$j['latency_ms'] . ' ms') : '-') . '</td>'
             . '<td>' . q_h(mb_substr((string)($j['error'] ?? ''), 0, 80)) . '</td><td>' . q_h($j['created_at']) . '</td></tr>';
     }
-    $html .= '</table></div>';
+    if (!$stmt->rowCount()) {
+        $html .= '<tr><td colspan="7"><div class="empty">کاری ثبت نشده است.</div></td></tr>';
+    }
+    $html .= '</table></div></div>';
     echo q_admin_page('کارهای هوش مصنوعی', $html);
 }
 
@@ -854,15 +1212,17 @@ function q_admin_job(int $id): void
         q_redirect(q_admin_url('jobs'));
     }
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>کار #' . $id . ' — ' . q_h($j['tool']) . '</h2>'
-        . '<table><tr><td>کاربر</td><td>' . q_h($j['phone'] ?? '-') . '</td></tr>'
-        . '<tr><td>وضعیت</td><td>' . q_h($j['status']) . '</td></tr>'
-        . '<tr><td>مدل</td><td>' . q_h($j['model'] ?? '-') . '</td></tr>'
+    $st = $j['status'] === 'done' ? 'on' : ($j['status'] === 'failed' ? 'off' : 'warn');
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('activity', 19) . ' کار #' . q_admin_fa_num($id) . ' — ' . q_h($j['tool']) . '</h2>'
+        . '<a class="pill-btn" href="' . q_admin_url('jobs') . '">بازگشت</a></div>'
+        . '<div class="table-wrap"><table><tr><td>کاربر</td><td dir="ltr">' . q_h($j['phone'] ?? '-') . '</td></tr>'
+        . '<tr><td>وضعیت</td><td><span class="badge ' . $st . '">' . q_h($j['status']) . '</span></td></tr>'
+        . '<tr><td>مدل</td><td dir="ltr">' . q_h($j['model'] ?? '-') . '</td></tr>'
         . '<tr><td>پارامترها</td><td class="mono">' . q_h($j['params_json'] ?? '-') . '</td></tr>'
         . '<tr><td>درخواست</td><td>' . q_h($j['prompt'] ?? '-') . '</td></tr>'
         . '<tr><td>خطا</td><td class="err">' . q_h($j['error'] ?? '-') . '</td></tr>'
-        . '<tr><td>زمان اجرا</td><td>' . q_h($j['latency_ms'] ?? '-') . ' ms · تلاش ' . (int)$j['attempts'] . '</td></tr>'
-        . '<tr><td>ایجاد / پایان</td><td>' . q_h($j['created_at']) . ' / ' . q_h($j['finished_at'] ?? '-') . '</td></tr></table>'
+        . '<tr><td>زمان اجرا</td><td>' . q_h($j['latency_ms'] ?? '-') . ' ms · تلاش ' . q_admin_fa_num((int)$j['attempts']) . '</td></tr>'
+        . '<tr><td>ایجاد / پایان</td><td>' . q_h($j['created_at']) . ' / ' . q_h($j['finished_at'] ?? '-') . '</td></tr></table></div>'
         . '<details style="margin-top:10px"><summary>نتیجه خام</summary><div class="mono">' . q_h((string)($j['result_json'] ?? '')) . '</div></details>'
         . '<hr><form method="post" action="/admin/?r=jobs" style="display:inline"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="retry"><input type="hidden" name="id" value="' . $id . '"><button type="submit">اجرای دوباره</button></form> '
         . '<form method="post" action="/admin/?r=jobs" style="display:inline"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="work"><button class="ghost" type="submit">پردازش صف</button></form> '
@@ -875,18 +1235,22 @@ function q_admin_job(int $id): void
 function q_admin_announcements(): void
 {
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>اعلان جدید</h2><form method="post" action="/admin/?r=announcements">'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('megaphone', 19) . ' اعلان جدید</h2></div><form method="post" action="/admin/?r=announcements">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="add">'
         . '<label>عنوان</label><input name="title" required><label>متن</label><textarea name="body" required></textarea>'
-        . '<div style="margin-top:10px"><button type="submit">افزودن</button></div></form></div>';
-    $html .= '<div class="card"><h2>اعلان‌ها</h2><table><tr><th>#</th><th>عنوان</th><th>متن</th><th>فعال</th><th>زمان</th><th></th></tr>';
-    foreach (q_db()->query('SELECT * FROM announcements ORDER BY id DESC LIMIT 50') as $a) {
-        $html .= '<tr><td>' . (int)$a['id'] . '</td><td>' . q_h($a['title']) . '</td><td>' . q_h(mb_substr((string)$a['body'], 0, 120)) . '</td>'
+        . '<div style="margin-top:12px"><button type="submit">افزودن</button></div></form></div>';
+    $html .= '<div class="card"><div class="card-head"><h2>' . q_admin_icon('megaphone', 19) . ' اعلان‌ها</h2></div><div class="table-wrap"><table><tr><th>#</th><th>عنوان</th><th>متن</th><th>فعال</th><th>زمان</th><th></th></tr>';
+    $rows = q_db()->query('SELECT * FROM announcements ORDER BY id DESC LIMIT 50');
+    foreach ($rows as $a) {
+        $html .= '<tr><td>' . q_admin_fa_num((int)$a['id']) . '</td><td>' . q_h($a['title']) . '</td><td>' . q_h(mb_substr((string)$a['body'], 0, 120)) . '</td>'
             . '<td>' . ((int)$a['is_active'] === 1 ? '<span class="badge on">بله</span>' : '<span class="badge off">خیر</span>') . '</td><td>' . q_h($a['created_at']) . '</td>'
             . '<td><form method="post" action="/admin/?r=announcements" style="display:inline"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="toggle"><input type="hidden" name="id" value="' . (int)$a['id'] . '"><button class="small ghost" type="submit">تغییر</button></form> '
             . '<form method="post" action="/admin/?r=announcements" style="display:inline"><input type="hidden" name="csrf" value="' . q_h($csrf) . '"><input type="hidden" name="act" value="del"><input type="hidden" name="id" value="' . (int)$a['id'] . '"><button class="small danger" type="submit">حذف</button></form></td></tr>';
     }
-    $html .= '</table></div>';
+    if (!$rows->rowCount()) {
+        $html .= '<tr><td colspan="6"><div class="empty">اعلانی ثبت نشده است.</div></td></tr>';
+    }
+    $html .= '</table></div></div>';
     echo q_admin_page('اعلان‌ها', $html);
 }
 
@@ -916,12 +1280,12 @@ function q_admin_announcements_post(): void
 function q_admin_account(): void
 {
     $csrf = q_admin_csrf();
-    $html = '<div class="card"><h2>تغییر رمز عبور</h2><form method="post" action="/admin/?r=account">'
+    $html = '<div class="card"><div class="card-head"><h2>' . q_admin_icon('shield', 19) . ' تغییر رمز عبور</h2></div><form method="post" action="/admin/?r=account">'
         . '<input type="hidden" name="csrf" value="' . q_h($csrf) . '">'
         . '<label>رمز فعلی</label><input type="password" name="current" required autocomplete="current-password">'
         . '<label>رمز جدید (حداقل ۸ کاراکتر)</label><input type="password" name="new" required autocomplete="new-password">'
         . '<label>تکرار رمز جدید</label><input type="password" name="new2" required autocomplete="new-password">'
-        . '<div style="margin-top:12px"><button type="submit">تغییر رمز</button></div></form></div>';
+        . '<div style="margin-top:14px"><button type="submit">تغییر رمز</button></div></form></div>';
     echo q_admin_page('حساب مدیر', $html);
 }
 
