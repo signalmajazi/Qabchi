@@ -3,7 +3,7 @@
 > این فایل «نقشهٔ اصلی پروژه» است. برای پیدا کردن هر چیزی اول همین‌جا را ببین؛ لازم نیست کل کد را بگردی.
 > **قانون:** بعد از هر بیلد/تغییر بزرگ، بخش مربوطه در همین فایل به‌روز شود (چک‌لیست انتهای فایل).
 
-آخرین به‌روزرسانی نقشه: ۱۴۰۵/۱۰/۰۸ (۲۰۲۶-۱۲-۲۹) — بیلد ۱ (v1.0.0)
+آخرین به‌روزرسانی نقشه: ۱۴۰۵/۱۰/۰۸ (۲۰۲۶-۱۲-۲۹) — بیلد ۲ (v1.0.0) — کامپایل موفق و APK دیباگ ساخته شد
 
 ---
 
@@ -163,8 +163,9 @@
 ## ۴) بیلد و یکپارچه‌سازی
 - **محدودیت محیط:** بیلد Gradle سنگین داخل کانتینر ممنوع؛ بیلد فقط در GitHub Actions یا روی سرور SSH.
 - **ورک‌فلو:** `.github/workflows/android.yml` — روی push به `main` (وقتی `android/**` عوض شود) یا دستی: JDK 17، Gradle 8.9 با `gradle/actions/setup-gradle@v4`، `gradle assembleDebug`، آپلود آرتیفکت `Qabchi-debug-apk` (خروجی: `android/app/build/outputs/apk/debug/*.apk`).
-- **گرفتن APK:** GitHub → Actions → آخرین اجرای «Android APK» → Artifacts.
-- **پوش به گیت‌هاب:** `git push github HEAD:main`.
+- **گرفتن APK:** GitHub → Actions → آخرین اجرای «Android APK» → Artifacts → `Qabchi-debug-apk` (داخلش `app-debug.apk`).
+- **آخرین وضعیت بیلد:** ✅ اجرای موفق روی کامیت `00703e6` (کامپایل Kotlin + ساخت APK دیباگ). سه خطای کامپایل قبلی (ایمپورت `width` در ProfileScreen، اسمارت‌کست `notice` در JobScreen، ایمپورت اشتباه `toolKindOf` در ImageEditorScreen) رفع شد.
+- **پوش به گیت‌هاب:** `git push github HEAD:main` (تغییرات فقط `android/**` یا ورک‌فلو بیلد را خودکار راه می‌اندازد؛ تغییر MAP.md بیلدی راه نمی‌اندازد).
 
 ---
 
@@ -176,7 +177,8 @@
 | ورود کلید AI و مدل‌ها در `/admin/?r=settings` | کاربر | ⏳ |
 | ورود اطلاعات آی‌پی‌پنل (`sms_api_key`, `sms_sender`, `sms_pattern_code`) | کاربر | ⏳ |
 | ساخت ادمین اول در `/admin/?r=setup` | کاربر | ⏳ |
-| اجرای اول Actions و بررسی خطاهای کامپایل | خودکار | ⏳ بعد از push |
+| اجرای Actions و بررسی خطاهای کامپایل | خودکار | ✅ موفق — APK دیباگ در Artifacts اجرای «Android APK» |
+| دانلود APK دیباگ (`Qabchi-debug-apk`) از تب Actions گیت‌هاب | کاربر | ⏳ آماده |
 | فعال‌کردن فلگ‌ها/`ai_enabled` هنگام انتشار | کاربر | ⏳ |
 
 ---
